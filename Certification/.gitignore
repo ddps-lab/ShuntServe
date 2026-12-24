@@ -1,4 +1,7 @@
 results/
 __pycache__/
+.obsidian/
 # Local settings (S3 bucket, node IPs). Copy config.json.example. Run records keep their own copy.
 /config.json
+# Run records are kept in S3, not in git. Fetch them with records/fetch_s3.sh.
+/records/*/

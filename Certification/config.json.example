@@ -1,5 +1,6 @@
 {
   "model_name": "meta-llama/Llama-3.1-70B-Instruct",
+  "_s3_bucket": "S3 bucket that holds the model weights (uploaded with TensorStore/upload_model.sh). Example: hetero-spot-llm-serve-models",
   "s3_bucket": "",
 
   "nodes": {

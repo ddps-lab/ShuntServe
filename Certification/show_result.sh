@@ -1,27 +1,11 @@
 #!/bin/bash
-# Show the result of a recorded run in the same format as 5_report.sh.
-# Not part of the evaluation procedure. Nothing is written to the run directory.
+# Show the result of a finished run in the same format as 5_report.sh, computed again from its measurements.
+# Reads local data only (records/, or results/ on the head node). Nothing is written to the run directory.
 #
-#   ./show_result.sh                 the most recent run in records/
-#   ./show_result.sh <name | path>   a specific run (a folder name in records/, or any run directory)
+#   ./show_result.sh                      the most recent run
+#   ./show_result.sh <run name | path>    a specific run, e.g. 20261223_161828
 source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib.sh"
-
-RECORDS_DIR="$CERT_DIR/records"
-target="${1:-}"
-if [ -z "$target" ]; then
-    target="$(ls -1d "$RECORDS_DIR"/*/ 2>/dev/null | sort | tail -1)"
-    if [ -z "$target" ]; then
-        echo "No runs in $RECORDS_DIR"
-        exit 2
-    fi
-elif [ ! -d "$target" ]; then
-    target="$RECORDS_DIR/$target"
-fi
-if [ ! -d "$target" ]; then
-    echo "Run directory not found: $target"
-    exit 2
-fi
-RUN_DIR="$(cd "$target" && pwd -P)"
+use_recorded_run "${1:-}"
 
 title="STEP 5/5  Report"
 step_header "$title"

@@ -65,3 +65,49 @@ run_step() {
     fi
     return "$rc"
 }
+
+# ─── Recorded runs (the show_* scripts) ──────────────────────────────
+# The show_* scripts print what a finished run printed. They read local data only:
+# a run in records/ (put there by records/fetch.sh or records/fetch_s3.sh), or a run in
+# results/ (on the head node, right after it ran).
+
+RECORDS_DIR="$CERT_DIR/records"
+
+# use_recorded_run [run name | path]
+# Sets RUN_DIR and RUN_NAME. Without an argument: the most recent run in records/ and results/.
+use_recorded_run() {
+    local target="${1:-}"
+    if [ -z "$target" ]; then
+        target="$(ls -1d "$RECORDS_DIR"/*/ "$RESULTS_DIR"/*/ 2>/dev/null | sed 's|/$||' \
+            | grep -E '/[0-9]{8}_[0-9]{6}$' | awk -F/ '{print $NF "\t" $0}' | sort | tail -1 | cut -f2)"
+        if [ -z "$target" ]; then
+            echo "No run found in $RECORDS_DIR or $RESULTS_DIR."
+            echo "Fetch one first: ./records/fetch_s3.sh (from S3) or ./records/fetch.sh <head address> (from the head node)."
+            exit 2
+        fi
+    elif [ ! -d "$target" ]; then
+        if [ -d "$RECORDS_DIR/$target" ]; then
+            target="$RECORDS_DIR/$target"
+        elif [ -d "$RESULTS_DIR/$target" ]; then
+            target="$RESULTS_DIR/$target"
+        else
+            echo "Run not found: $target (looked in $RECORDS_DIR and $RESULTS_DIR)."
+            echo "Fetch it first: ./records/fetch_s3.sh $target"
+            exit 2
+        fi
+    fi
+    RUN_DIR="$(cd "$target" && pwd -P)"
+    RUN_NAME="$(basename "$RUN_DIR")"
+}
+
+# show_step <log name> <title>
+# Prints what that step printed on screen in the run (<run dir>/logs/<log name>.log).
+show_step() {
+    local log="$RUN_DIR/logs/$1.log"
+    step_header "$2"
+    if [ ! -f "$log" ]; then
+        echo "This run has no output for this step ($log)."
+        return 2
+    fi
+    cat "$log"
+}
