@@ -3,7 +3,9 @@
 #
 # For each AZ in turn, one open On-Demand Capacity Reservation is created per instance type, with the
 # counts from ../config.json ("nodes"), except LATER_TYPES (default g6e.xlarge). If any type fails, every reservation of this script in that AZ
-# is cancelled right away and the next AZ is tried. Rounds repeat until one AZ holds them all.
+# is cancelled and the next AZ is tried. While an earlier type is already held there, a type that finds
+# no capacity is tried HOLD_TRIES times in all (default 3), HOLD_WAIT seconds apart (default 10), before
+# everything is let go; the held reservations are billed during those seconds. Rounds repeat until one AZ holds them all.
 # Then LATER_TYPES are reserved in that AZ, retried every FILL_INTERVAL seconds (default 10) without
 # cancelling the others, until they are reserved too. LATER_TYPES="" reserves every type all or nothing.
 # Once that happens, `terraform apply` with that AZ launches the workers into the reservations
@@ -12,6 +14,7 @@
 #   ./reserve_capacity.sh                          # try us-west-2a, b, c every 60 s until one succeeds
 #   ./reserve_capacity.sh us-west-2b us-west-2c    # try only these AZs, in this order
 #   INTERVAL=120 ./reserve_capacity.sh             # wait 120 s between rounds
+#   HOLD_TRIES=5 HOLD_WAIT=20 ./reserve_capacity.sh   # more patience once the first type is held
 #   ./reserve_capacity.sh --once                   # one round only
 #   ./reserve_capacity.sh --dry-run                # check permissions and parameters, reserve nothing
 #   ./reserve_capacity.sh --list                   # show the reservations this script made
@@ -29,6 +32,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TFVARS="$HERE/terraform.tfvars"
 CONFIG="${CERT_CONFIG:-$HERE/../config.json}"
+[ -f "$CONFIG" ] || CONFIG="$HERE/../config.json.example"   # only the node counts are read from it
 
 tfvar() {  # read a simple string variable from terraform.tfvars (never prints the file)
     [ -f "$TFVARS" ] && sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$TFVARS" | head -1
@@ -44,6 +48,8 @@ TAG_KEY="ShuntCertReservation"   # value = prefix; used to find this script's re
 INTERVAL="${INTERVAL:-60}"
 LATER_TYPES="${LATER_TYPES-g6e.xlarge}"   # reserved after the others succeed in an AZ; set but empty = none
 FILL_INTERVAL="${FILL_INTERVAL:-10}"
+HOLD_TRIES="${HOLD_TRIES:-3}"   # attempts for a type while an earlier type is already held in that AZ
+HOLD_WAIT="${HOLD_WAIT:-10}"    # seconds between those attempts
 
 MODE="loop"
 AZS=()
@@ -212,12 +218,25 @@ on_interrupt() {
 trap on_interrupt INT TERM
 
 try_az() {  # try_az <az> -> 0 if the whole cluster is reserved there (ids left in HELD), 1 otherwise; 2 = fatal
-    local az="$1" i out code id state total line="" waited
+    local az="$1" i out code id state total line="" waited tries note
     HELD=()
     CURRENT_AZ="$az"
     for i in "${!TYPES[@]}"; do
-        out=$(reserve "${TYPES[$i]}" "${COUNTS[$i]}" "$az")
-        code=$(error_code "$out")
+        tries=1
+        while :; do
+            out=$(reserve "${TYPES[$i]}" "${COUNTS[$i]}" "$az")
+            code=$(error_code "$out")
+            # An earlier type is already held here (and billed): give this one a few more chances
+            # before letting everything go.
+            case "$code" in
+                Insufficient*|RequestLimitExceeded|Throttling|InternalError|Unavailable|ServiceUnavailable)
+                    if [ ${#HELD[@]} -gt 0 ] && [ "$tries" -lt "$HOLD_TRIES" ]; then
+                        tries=$((tries + 1)); sleep "$HOLD_WAIT"; continue
+                    fi ;;
+            esac
+            break
+        done
+        note=""; [ "$tries" -gt 1 ] && note=" (try $tries)"
         if [ -z "$code" ]; then
             read -r id state total <<<"$out"
             HELD+=("$id")
@@ -228,16 +247,16 @@ try_az() {  # try_az <az> -> 0 if the whole cluster is reserved there (ids left 
                     --query 'CapacityReservations[0].State' --output text 2>/dev/null)
             done
             if [ "$state" = "active" ] && [ "$total" = "${COUNTS[$i]}" ]; then
-                line+="${TYPES[$i]} x${COUNTS[$i]} ok, "
+                line+="${TYPES[$i]} x${COUNTS[$i]} ok$note, "
                 continue
             fi
             line+="${TYPES[$i]} x${COUNTS[$i]} not usable (state $state, $total reserved), "
         else
             case "$code" in
-                Insufficient*)  line+="${TYPES[$i]} x${COUNTS[$i]} no capacity, " ;;
+                Insufficient*)  line+="${TYPES[$i]} x${COUNTS[$i]} no capacity$note, " ;;
                 Unsupported)    line+="${TYPES[$i]} not offered in this AZ, " ;;
                 RequestLimitExceeded|Throttling|InternalError|Unavailable|ServiceUnavailable)
-                                line+="${TYPES[$i]} x${COUNTS[$i]} AWS busy ($code), " ;;
+                                line+="${TYPES[$i]} x${COUNTS[$i]} AWS busy ($code)$note, " ;;
                 *)              echo "[$(now)] $az: ${TYPES[$i]} x${COUNTS[$i]} failed: $out" >&2
                                 release_az "$az"
                                 CURRENT_AZ=""

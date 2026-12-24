@@ -1,2 +1,4 @@
 results/
 __pycache__/
+# Local settings (S3 bucket, node IPs). Copy config.json.example. Run records keep their own copy.
+/config.json

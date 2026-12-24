@@ -14,6 +14,10 @@ PY="${PYTHON:-python3}"
 # A new run directory keeps a copy of the config it was started with, so its report
 # can be produced again later with the same evaluation conditions.
 start_new_run() {
+    if [ ! -f "$CONFIG_FILE" ]; then
+        echo "$CONFIG_FILE not found. Copy config.json.example to config.json and fill it in (see the README)."
+        exit 2
+    fi
     RUN_DIR="$RESULTS_DIR/$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$RUN_DIR/logs"
     cp "$CONFIG_FILE" "$RUN_DIR/config.json"

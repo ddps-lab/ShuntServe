@@ -1,6 +1,6 @@
 # 평가 데이터셋
 
-같은 trace에서 구간 길이만 다르게 잘라 낸 두 파일을 둔다. 평가에는 [`../config.json`](../config.json)의 `workload.dataset`이 가리키는 파일 하나를 쓰며, 현재는 **3분 구간**이다.
+같은 trace에서 구간 길이만 다르게 잘라 낸 두 파일을 둔다. 평가에는 `../config.json`(양식은 [`../config.json.example`](../config.json.example))의 `workload.dataset`이 가리키는 파일 하나를 쓰며, 현재는 **3분 구간**이다.
 
 | 파일 | 구간 | 요청 수 | 용도 |
 |---|---|---|---|

@@ -12,7 +12,7 @@ variable "region" {
 variable "availability_zone" {
   type        = string
   description = "The availability zone for all instances (all nodes share one subnet)"
-  default     = "us-west-2a"
+  default     = "us-west-2c"
 }
 
 variable "awscli_profile" {
@@ -54,7 +54,7 @@ variable "instance_type_count" {
   description = "The number of worker instances per instance type"
   default = {
     "g6.12xlarge" = 2 # 4x L4 each
-    "g5.12xlarge" = 0 # 4x A10G each
-    "g6e.xlarge"  = 0 # 1x L40S each
+    "g5.12xlarge" = 2 # 4x A10G each
+    "g6e.xlarge"  = 4 # 1x L40S each
   }
 }

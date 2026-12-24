@@ -22,6 +22,7 @@
 | Terraform 1.5 이상, AWS CLI | `terraform version`, `aws --version` |
 | AWS 프로필 | `IaC/terraform.tfvars`의 `awscli_profile`로 `aws sts get-caller-identity`가 성공 |
 | `IaC/terraform.tfvars` | 없으면 `terraform.tfvars.sample`을 복사해 사람에게 값을 받아 채운다. `ami_id`는 ShuntServe가 설치된 AMI여야 한다 |
+| `config.json` | 없으면 `config.json.example`을 복사해 만들고, `s3_bucket` 값을 사람에게 받아 적는다. 저장소에 올라가지 않는 파일이다. 노드 IP는 3장에서 채운다 |
 | head 노드 SSH 키 | head 노드에 `ubuntu` 계정으로 키 인증 접속이 가능한 개인 키 |
 | S3의 모델 가중치 | `aws s3 ls s3://<config.json의 s3_bucket>/raw/meta-llama/Llama-3.1-70B-Instruct/` 아래에 `TP1/`, `TP4/`, `config.json`이 있음 |
 
@@ -49,7 +50,7 @@ cd Certification/IaC
 ./reserve_capacity.sh 2>&1 | tee reserve.log       # 사람의 승인 후 실행. 성공할 때까지 반복한다
 ```
 
-- us-west-2a, b, c 순서로 AZ마다 g6.12xlarge와 g5.12xlarge를 `config.json`의 대수만큼 예약해 본다(둘 다 잡히면 그 예약은 유지한 채 같은 AZ에서 g6e.xlarge×4가 잡힐 때까지 10초 간격으로 다시 시도한다. 이때부터 요금이 나간다). 하나라도 실패하면 그 AZ에서 방금 잡은 예약을 바로 취소하고 다음 AZ로 넘어간다. 세 AZ가 모두 실패하면 60초 뒤 다시 시도한다(`INTERVAL=120`처럼 바꿀 수 있다). AZ를 지정하려면 `./reserve_capacity.sh us-west-2b us-west-2c`처럼 인자로 준다.
+- us-west-2a, b, c 순서로 AZ마다 g6.12xlarge와 g5.12xlarge를 `config.json`의 대수만큼 예약해 본다(둘 다 잡히면 그 예약은 유지한 채 같은 AZ에서 g6e.xlarge×4가 잡힐 때까지 10초 간격으로 다시 시도한다. 이때부터 요금이 나간다). 하나라도 실패하면 그 AZ에서 방금 잡은 예약을 취소하고 다음 AZ로 넘어간다. 단, g6.12xlarge가 이미 잡힌 상태에서 g5.12xlarge가 용량 부족이면 10초 간격으로 모두 3번 시도한 뒤에 취소한다. 세 AZ가 모두 실패하면 60초 뒤 다시 시도한다(`INTERVAL=120`처럼 바꿀 수 있다). AZ를 지정하려면 `./reserve_capacity.sh us-west-2b us-west-2c`처럼 인자로 준다.
 - 실패한 시도는 무료다. 예약은 잡힌 순간부터 취소할 때까지 온디맨드 요금이 나간다. 그 안에서 인스턴스가 돌면 이중으로 과금되지는 않는다.
 - 성공하면 예약된 AZ, 예약 ID, 다음 할 일을 출력하고 끝난다. 용량 부족이 아닌 오류(권한, 한도 등)가 나면 잡은 예약을 취소하고 멈춘다. 두 경우 모두 데스크톱 알림이 뜬다.
 - 중간에 Ctrl-C로 멈추면 그때 시도 중이던 AZ의 예약을 취소하고 끝난다.

@@ -30,7 +30,7 @@
 2. head 노드에서 모든 노드로 키 인증으로 SSH 접속이 된다. 처음 접속할 때의 host fingerprint 확인은 스크립트가 건너뛰므로 미리 접속해 둘 필요는 없다.
 3. 모델 가중치가 S3에 올라가 있고(`TensorStore/upload_model.sh`), 노드에서 읽을 수 있다.
 4. head 노드와 모든 노드에 `HF_TOKEN`이 설정되어 있다.
-5. [`config.json`](config.json)의 `s3_bucket`에 버킷 이름을 적는다. 저장소에는 비워 둔 채로 올라가 있으며, 적은 값은 커밋하지 않는다. 노드 IP는 아래 1번 단계에서 채운다.
+5. [`config.json.example`](config.json.example)을 `config.json`으로 복사하고 `s3_bucket`에 버킷 이름을 적는다. `config.json`은 gitignore 대상이라 저장소에 올라가지 않는다. 노드 IP는 아래 1번 단계에서 채운다.
 
 ### 1. 설정과 코드를 head로 보내기 (로컬, 저장소 루트에서 실행)
 
@@ -118,6 +118,8 @@ results/<실행 시각>/
 ```
 
 ## 설정 파일 (`config.json`)
+
+저장소에는 버킷 이름과 노드 IP가 빈 [`config.json.example`](config.json.example)만 있다. 이를 복사해 `config.json`을 만들며, `config.json`은 저장소에 올리지 않는다. 각 실행 기록(`records/<실행 시각>/config.json`)에는 그 실행에 쓴 설정이 그대로 남는다.
 
 | 항목 | 의미 |
 |---|---|

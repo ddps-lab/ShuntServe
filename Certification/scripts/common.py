@@ -47,6 +47,9 @@ REMOTE_PROCESS_PATTERNS = ["s3_tensor_store_server.py", "InferenceServer/api_ser
 # ─── Config ──────────────────────────────────────────────────────────
 
 def load_config():
+    if not os.path.exists(CONFIG_PATH):
+        sys.exit(f"{CONFIG_PATH} not found. Copy config.json.example to config.json and fill it in "
+                 "(S3 bucket and node IPs; see the README).")
     with open(CONFIG_PATH) as f:
         return json.load(f)
 

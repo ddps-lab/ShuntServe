@@ -14,7 +14,7 @@
 | Worker 노드 | g6.12xlarge×2 (L4 8장), g5.12xlarge×2 (A10G 8장), g6e.xlarge×4 (L40S 4장) |
 
 모든 인스턴스는 on-demand다. Worker 구성은 `variables.tf`의 `instance_type_count` 기본값이며,
-[`../config.json`](../config.json)의 `nodes`와 같아야 한다.
+`../config.json`의 `nodes`와 같아야 한다(`config.json`은 [`../config.json.example`](../config.json.example)을 복사해 만든다).
 
 ## 사전 준비
 
@@ -39,14 +39,14 @@ terraform plan
 terraform apply
 ./reserve_capacity.sh --cancel   # 워커가 모두 뜬 뒤 예약 취소 (인스턴스는 계속 돈다)
 
-python3 fill_config.py        # worker private IP를 ../config.json에 기록
+python3 fill_config.py        # worker private IP를 ../config.json에 기록 (없으면 config.json.example에서 만든다)
 terraform output head_instance_public_ip
 ```
 
 ### 용량 예약 (`reserve_capacity.sh`)
 
 GPU 용량이 빠듯하면 `terraform apply`가 일부 인스턴스만 띄운 채 나머지를 기다리게 되고, 그동안 뜬 인스턴스 요금이 나간다.
-이 스크립트는 AZ마다 g6.12xlarge×2와 g5.12xlarge×2를 On-Demand Capacity Reservation으로 예약해 보고, 하나라도 실패하면 그 AZ에서 잡은 예약을 바로 취소한 뒤 다음 AZ로 넘어간다.
+이 스크립트는 AZ마다 g6.12xlarge×2와 g5.12xlarge×2를 On-Demand Capacity Reservation으로 예약해 보고, 하나라도 실패하면 그 AZ에서 잡은 예약을 취소한 뒤 다음 AZ로 넘어간다. 단, g6.12xlarge가 이미 잡힌 상태에서 g5.12xlarge가 용량 부족이면 10초 간격으로 모두 3번 시도한 뒤에 취소한다(`HOLD_TRIES`, `HOLD_WAIT`로 변경). 그동안 잡아 둔 예약의 요금이 나간다.
 한 AZ에서 4대가 모두 잡히면 그 예약은 유지한 채, 같은 AZ에서 g6e.xlarge×4가 잡힐 때까지 10초 간격으로 다시 시도한다(`FILL_INTERVAL`로 간격 변경). 이때부터 g6.12xlarge와 g5.12xlarge 예약 요금이 나간다.
 
 | 명령 | 내용 |
@@ -64,7 +64,7 @@ GPU 용량이 빠듯하면 `terraform apply`가 일부 인스턴스만 띄운 �
 - 실패한 시도는 무료다. 예약은 잡힌 순간부터 취소할 때까지 온디맨드 요금이 나가며, 그 안에서 인스턴스가 돌면 이중으로 과금되지 않는다.
 - terraform 워커는 같은 종류, 같은 AZ의 예약에 자동으로 들어간다. head는 예약하지 않는다.
 - `terraform destroy`는 예약을 지우지 않는다. 워커가 뜬 뒤 `--cancel`로 취소하고, 정리할 때 `--list`로 남은 예약이 없는지 확인한다.
-- 대수는 `../config.json`의 `nodes`에서, AWS 프로필과 리전은 `terraform.tfvars`에서 읽는다.
+- 대수는 `../config.json`의 `nodes`에서(없으면 `../config.json.example`), AWS 프로필과 리전은 `terraform.tfvars`에서 읽는다.
 
 이후 head 노드에 접속해 사전 준비 스크립트를 실행하고 점검한다.
 

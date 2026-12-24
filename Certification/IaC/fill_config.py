@@ -1,16 +1,19 @@
 """
 Write the worker private IPs from `terraform output` into ../config.json ("nodes").
+../config.json is not tracked by git; if it does not exist it is created from ../config.json.example.
 
 Run after `terraform apply`:
     python3 fill_config.py
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
 IAC_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(IAC_DIR, "..", "config.json")
+EXAMPLE_PATH = os.path.join(IAC_DIR, "..", "config.json.example")
 
 
 def main():
@@ -20,6 +23,10 @@ def main():
         sys.exit(f"`terraform output` failed (run `terraform apply` first):\n{result.stderr.strip()}")
     nodes = json.loads(result.stdout)
 
+    if not os.path.exists(CONFIG_PATH):
+        shutil.copyfile(EXAMPLE_PATH, CONFIG_PATH)
+        print(f"Created {os.path.normpath(CONFIG_PATH)} from config.json.example. "
+              "Write the S3 bucket name into its s3_bucket.")
     with open(CONFIG_PATH) as f:
         config = json.load(f)
 
